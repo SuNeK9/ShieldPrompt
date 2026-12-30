@@ -320,6 +320,22 @@ def test_inspect_keeps_separate_finds(monkeypatch, capsys):
     assert [(f["start"], f["end"]) for f in findings] == [(5, 22), (27, 42)]
 
 
+def test_inspect_json_uses_character_offsets_after_emoji(monkeypatch, capsys):
+    text = "👋 alice@example.com or bob@example.com"
+    _run_cli(monkeypatch, "inspect", text, "--no-ner", "--json")
+    out = capsys.readouterr().out
+    findings = json.loads(out)
+
+    assert [f["entity_type"] for f in findings] == ["EMAIL_ADDRESS", "EMAIL_ADDRESS"]
+    offsets = [(f["start"], f["end"]) for f in findings]
+    assert offsets == [(2, 19), (23, 38)]
+
+    emails = ["alice@example.com", "bob@example.com"]
+    assert [text[start:end] for start, end in offsets] == emails
+    for email in emails:
+        assert email not in out
+
+
 def test_inspect_explicit_empty_text_ignores_piped_input(monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", io.StringIO("fiction@example.test"))
     _run_cli(monkeypatch, "inspect", "--no-ner", "--json", "")
